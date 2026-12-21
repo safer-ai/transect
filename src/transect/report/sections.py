@@ -593,6 +593,14 @@ def token_intro(derived: bool, coincide: bool = False) -> Markup:
     return _notes.token_intro_derived(coincide)
 
 
+def no_token_readings(swarm: bool) -> Markup:
+    """What the token telemetry section says in place of a chart when no
+    turn on the axis carries a token reading (`charts.has_token_readings`).
+    ``swarm`` says why on a swarm's team view, whose turns are no model
+    calls."""
+    return _notes.no_token_readings(swarm)
+
+
 def token_role_note(role: str | None) -> Markup:
     """The Petri note under the token telemetry intro: the chart is the
     orchestrator's (``role``, the auditor) stream, the target's calls

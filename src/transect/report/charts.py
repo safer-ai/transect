@@ -868,6 +868,15 @@ def has_derived_token_views(one: pd.DataFrame) -> bool:
     return bool(one[list(_TOKEN_SOURCE_COLUMNS)].notna().any().any())
 
 
+def has_token_readings(one: pd.DataFrame) -> bool:
+    """Whether any turn in ``one`` carries a token reading `token_stack`
+    can draw: a derived token view, or else a raw ``output_tokens``. A
+    swarm's team view has none, since a team turn is no model call and
+    records no usage (`transect.swarm`). Exported so the section drops
+    the chart's prose along with the chart."""
+    return has_derived_token_views(one) or bool(one.output_tokens.notna().any())
+
+
 def token_measures_coincide(one: pd.DataFrame) -> bool:
     """Whether ``turn_total`` equals ``new_work`` on every turn carrying
     both, as on any source with no cache reads or writes (both reduce to
@@ -959,9 +968,15 @@ def token_stack(
     hiding a threshold far above the curve gives the curve the chart back.
     No threshold control is emitted without context data or an absolute
     token count; cumulative spend and output do not measure input context.
+
+    Returns ``[]`` when no turn carries a token reading
+    (`has_token_readings`). The bars would have an empty table, and
+    inspect-viz serializes a mark over an empty `Data` with no data at
+    all (an empty `Data` is falsy), which the page then fails to draw
+    with a TypeError in place of the chart.
     """
     per_turn = one.sort_values("turn")
-    if not len(per_turn):
+    if not len(per_turn) or not has_token_readings(per_turn):
         return []
     n_turns = int(per_turn.turn.max()) + 1
     width = chart_width(n_turns)

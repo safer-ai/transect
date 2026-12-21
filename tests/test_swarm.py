@@ -1,6 +1,7 @@
 """The swarm eval family: a team axis for peer agents with no orchestrator."""
 
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 from helpers import agent_span, model_turn, run_item, tool_event
@@ -17,9 +18,11 @@ from inspect_ai.event import (
 from inspect_ai.log import EvalLog, EvalSample, EvalSpec, write_eval_log
 from inspect_ai.model import ChatMessageUser
 from inspect_scout import Transcript
+from test_report_integration import _assert_no_page_errors
 
-from transect import Spec, SwarmAxis
+from transect import Spec, SwarmAxis, render
 from transect.api import _run
+from transect.report import charts
 from transect.scanners.base import human_intervention, token_timeline
 from transect.scanners.helpers import Lanes, main_span, orchestrator_turns
 from transect.swarm import TEAM_ROLE, TEAM_VIEW, is_swarm, team_view
@@ -285,6 +288,34 @@ def test_transect_reads_a_swarm_through_its_team_view(tmp_path, axis):
     assert results.transcript_info.eval_family.tolist() == ["swarm"]
     assert results.token_timeline.turn.dropna().astype(int).tolist() == list(range(7))
     assert results.interventions.empty
+
+
+def test_a_swarm_report_draws_no_token_chart_for_its_team_turns(tmp_path):
+    """Team turns record no usage, so the token telemetry section says why
+    it has no chart instead of drawing one over an empty table, which the
+    page fails on."""
+    log = tmp_path / "swarm.eval"
+    write_eval_log(_swarm_log(), str(log))
+    results = _run(
+        str(log),
+        Spec(),
+        scans_dir=str(tmp_path / "scans"),
+        swarm_axis=SwarmAxis(tools=("submit",)),
+    )
+    axis = results.token_timeline[results.token_timeline.turn.notna()]
+    assert not charts.has_token_readings(axis)
+    assert charts.token_stack(axis, None) == []
+    results = render(
+        results,
+        report_path=str(tmp_path / "report.html"),
+        viewer=False,
+        open_report=False,
+    )
+    html = Path(results.report_paths[0]).read_text()
+    assert "No token chart: this transcript is a swarm" in html
+    assert "pre-derivation fallback" not in html  # no chart, no chart prose
+    assert "No timeline data." not in html
+    _assert_no_page_errors(results.report_paths[0], min_charts=1)
 
 
 def _swarm_log() -> EvalLog:

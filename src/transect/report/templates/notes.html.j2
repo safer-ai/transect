@@ -69,6 +69,12 @@
 <p class="meta">On this Petri audit the chart is the {% if role %}{{ role }}'s{% else %}orchestrator's{% endif %} token stream; the target's calls are lane turns, counted under Token spend by model role and in the lane rows of Sub-agent / lane activity.</p>
 {%- endmacro %}
 
+{#- In place of the chart when no axis turn carries a token reading. -#}
+{% macro no_token_readings(swarm) -%}
+{% if swarm %}<p class="meta">No token chart: this transcript is a swarm's team view, and a team turn stands for an event of the swarm, not a model call, so no turn on its axis records token usage. The members' model calls are turns of their sub-agent lanes, off this axis (Sub-agent / lane activity).</p>
+{%- else %}<p class="meta">No token chart: no turn on this transcript's turn axis records token usage.</p>{% endif %}
+{%- endmacro %}
+
 {% macro token_intro_raw() -%}
 <p class="meta explainer">The orchestrator's per-call output tokens (pre-derivation fallback: this transcript's usage events don't carry the cache/context breakdown the three-measure view needs).</p>
 <p class="meta explainer">Scale: <em>linear</em> or <em>log</em> (log hides turns with a zero or negative token count, since a token count of zero has no logarithm; a turn with no reading at all is hidden under either scale).</p>

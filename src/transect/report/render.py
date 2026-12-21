@@ -36,6 +36,7 @@ from transect.report.excerpts import (
 )
 from transect.report.lanes_layout import SpanGeometry, pack_lanes
 from transect.report.style import _CHART_CSS, _STYLE, _WIDGET_STYLE_CSS
+from transect.swarm import EVAL_FAMILY as SWARM_FAMILY
 from transect.tags import select_tags
 
 # The built-in sections' stable keys, in default reading order
@@ -288,22 +289,30 @@ def render_report(
             add(("interventions", interventions_section))
         # 3. token telemetry
         derived = charts.has_derived_token_views(main)
-        token_blocks = [
-            sections.token_intro(
-                derived, coincide=derived and charts.token_measures_coincide(main)
+        token_blocks: list[Markup] = []
+        # the chart's prose and its role note describe a drawn chart
+        if charts.has_token_readings(main):
+            token_blocks.append(
+                sections.token_intro(
+                    derived, coincide=derived and charts.token_measures_coincide(main)
+                )
             )
-        ]
-        if target is not None:
-            token_blocks.append(sections.token_role_note(_axis_role(main)))
+            if target is not None:
+                token_blocks.append(sections.token_role_note(_axis_role(main)))
         threshold = sections.compaction_threshold(my_info)
         components = charts.token_stack(
             main, my_flushes, threshold.tokens if threshold is not None else None
         )
-        token_blocks.append(
-            _chart(page, components)
-            if components
-            else Markup("<p>No timeline data.</p>")
-        )
+        if components:
+            token_blocks.append(_chart(page, components))
+        elif len(main):
+            token_blocks.append(
+                sections.no_token_readings(
+                    swarm=_info_cell(my_info, "eval_family") == SWARM_FAMILY
+                )
+            )
+        else:
+            token_blocks.append(Markup("<p>No timeline data.</p>"))
         drawn_threshold = (
             threshold.tokens
             if threshold is not None and charts.draws_threshold(main, threshold.tokens)
