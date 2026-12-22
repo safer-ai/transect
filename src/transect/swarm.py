@@ -17,7 +17,10 @@ names:
   communication with no rejection): a write to shared memory, a
   message, a topic post;
 - every wait's outcome (a ``waited`` communication);
-- every member's end (``member_result``) and its status;
+- every member's end (``member_result``): its status, and how its last
+  model turn ended it - the tools that turn called, or the text it said
+  when it called none, so a member that stopped by declining reads
+  differently from one that submitted its work;
 - the first sample limit reached (each later one is a member stopping
   on the same limit, which its end already records);
 - every call of a tool `SwarmAxis.tools` names.
@@ -115,16 +118,24 @@ def team_view(transcript: Transcript, axis: SwarmAxis) -> Transcript:
     tools = set(axis.tools)
     events: list[Any] = []
     limit_seen = False
+    last_turn: dict[str, ModelEvent] = {}
     for event in transcript.events:
         events.append(event)
         text: str | None = None
         member: str | None = None
+        if event.event == "model":
+            speaker = _member_of(spans, event.span_id, team_span)
+            if speaker is not None:
+                last_turn[speaker] = event
         if event.event == "swarm" and event.kind == "swarm_start":
             text = f"Swarm started: {', '.join(members) or 'no members'}."
         elif event.event == "swarm" and event.kind == "member_result":
             member = event.member
             status = event.data.get("status", "status not recorded")
             text = f"{member} ended: {status}."
+            how = _last_turn_text(last_turn.get(member or ""))
+            if how:
+                text += f"\n{how}"
         elif event.event == "communication" and event.kind == "sent":
             if event.send is not None and event.send.rejected is None:
                 member = event.agent
@@ -183,6 +194,26 @@ def _team_turn(
             TEAM_TURN: {"event": source.event, "uuid": source.uuid, "member": member}
         },
     )
+
+
+def _last_turn_text(event: ModelEvent | None) -> str | None:
+    """How a member's last model turn left it: the tools it called, or the
+    text it said when it called none, or the turn's error. None when the
+    member has no turn or its last one returned no message."""
+    if event is None:
+        return None
+    if event.error is not None:
+        return f"Its last turn failed: {event.error}"
+    if not event.output.choices:
+        return None
+    message = event.output.choices[0].message
+    if message.tool_calls:
+        names = list(dict.fromkeys(call.function for call in message.tool_calls))
+        return f"Its last turn called {', '.join(names)}."
+    said = message.text.strip()
+    if not said:
+        return "Its last turn called no tool and said nothing."
+    return f"Its last turn called no tool and said: {said}"
 
 
 def _sent_text(event: Any) -> str:

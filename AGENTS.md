@@ -206,7 +206,7 @@ scanner change take effect; run a new scan and retain both results for compariso
   each event that changes what the whole team has or knows, from the
   events the swarm records (Inspect's `SwarmEvent` and
   `CommunicationEvent`: the start, each delivered record, each wait's
-  outcome, each member's end) plus the first sample limit and the calls
+  outcome, each member's end with how its last turn left it) plus the first sample limit and the calls
   of the tools `SwarmAxis.tools` names. A team turn is a `ModelEvent`
   in the swarm's span with role `swarm`, model `none/none`, no input,
   tools or usage, its text stating the event and its metadata naming it

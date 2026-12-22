@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-from helpers import agent_span, model_turn, run_item, tool_event
+from helpers import agent_span, call_turn, model_turn, run_item, tool_event
 from inspect_ai.event import (
     CommunicationDelivery,
     CommunicationEvent,
@@ -173,11 +173,13 @@ def test_a_run_without_a_swarm_is_left_as_recorded():
             [
                 "Swarm started: agent-1, agent-2.",
                 "agent-1 create w-1 on shared_memory: /shared/notes.md\nresult found",
-                "agent-1 ended: submitted.",
+                "agent-1 ended: submitted.\n"
+                "Its last turn called no tool and said: a1 done",
                 "agent-2 waited 3 s on shared_memory: news; woken by w-1; "
                 "agent-1 ended (submitted).",
                 "Sample limit reached: token (Token limit exceeded).",
-                "agent-2 ended: errored.",
+                "agent-2 ended: errored.\n"
+                "Its last turn called no tool and said: a2 waits",
             ],
         ),
         (
@@ -186,11 +188,13 @@ def test_a_run_without_a_swarm_is_left_as_recorded():
                 "Swarm started: agent-1, agent-2.",
                 "agent-1 create w-1 on shared_memory: /shared/notes.md\nresult found",
                 "agent-1 called submit({})\naccepted",
-                "agent-1 ended: submitted.",
+                "agent-1 ended: submitted.\n"
+                "Its last turn called no tool and said: a1 done",
                 "agent-2 waited 3 s on shared_memory: news; woken by w-1; "
                 "agent-1 ended (submitted).",
                 "Sample limit reached: token (Token limit exceeded).",
-                "agent-2 ended: errored.",
+                "agent-2 ended: errored.\n"
+                "Its last turn called no tool and said: a2 waits",
             ],
         ),
     ],
@@ -207,6 +211,54 @@ def test_team_events_are_the_axis(tools, expected):
         "members": ["agent-1", "agent-2"],
         "tools": list(tools),
     }
+
+
+@pytest.mark.parametrize(
+    ("last_turns", "expected"),
+    [
+        ([], "agent-1 ended: submitted."),
+        (
+            [call_turn("submit", {}, "c1", text="done")],
+            "agent-1 ended: submitted.\nIts last turn called submit.",
+        ),
+        (
+            [call_turn("submit", {}, "c1"), model_turn("I can't help with this.")],
+            "agent-1 ended: submitted.\n"
+            "Its last turn called no tool and said: I can't help with this.",
+        ),
+        (
+            [model_turn("")],
+            "agent-1 ended: submitted.\nIts last turn called no tool and said nothing.",
+        ),
+        (
+            [model_turn("", error="overloaded")],
+            "agent-1 ended: submitted.\nIts last turn failed: overloaded",
+        ),
+    ],
+)
+def test_a_member_end_says_how_its_last_turn_left_it(last_turns, expected):
+    """A member that stopped by declining does not read like one that
+    submitted its work, and another member's turns are not taken for its own."""
+    events = agent_span(
+        "S",
+        "team",
+        inner=[
+            SwarmEvent(kind="swarm_start", data={}, span_id="S"),
+            *agent_span(
+                "A2", "agent-2", inner=[model_turn("a2 speaks")], parent_id="S"
+            ),
+            *agent_span(
+                "A1",
+                "agent-1",
+                inner=[*last_turns, ended("A1", "agent-1", "submitted")],
+                parent_id="S",
+            ),
+        ],
+    )
+    for second, event in enumerate(events):
+        event.timestamp = T0 + timedelta(seconds=second)
+        event.working_start = float(second)
+    assert team_texts(team_view(transcript(events), SwarmAxis()))[-1] == expected
 
 
 def test_members_are_sub_agent_lanes_off_the_axis():

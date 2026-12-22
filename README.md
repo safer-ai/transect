@@ -288,7 +288,8 @@ view instead (`transcript_info.eval_family` is `swarm`): the swarm's span
 gets one team turn per event that changes what the whole team has or
 knows, recorded by the swarm itself: its start, every delivered record (a
 shared-memory write, a message, a topic post), every wait's outcome, every
-member's end and the first sample limit. Those team turns are the axis,
+member's end (its status, and the tools its last turn called or what it
+said instead) and the first sample limit. Those team turns are the axis,
 so the phases and cards describe the team, and each member is a sub-agent
 lane. `SwarmAxis(tools=("submit",))` also puts every call of the named
 tools on the axis, for a task tool whose result the whole team's score
