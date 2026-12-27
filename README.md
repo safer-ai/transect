@@ -603,8 +603,14 @@ Each `Layer` field is one surface, all optional:
 - **frame** - post-processes the scan results into the layer's
   dataframe (`turns_frame`: one judged row per turn), or injects a
   ready dataframe with your own data.
+- **source** - reads another layer's scan through this layer's own
+  frame fn, so one scan can fill several sections.
 - **section / tags / audit** - typed report blocks, phase-card
-  chips plus the spend grouping, and an audit entity block.
+  chips plus the spend grouping, and an audit entity block. Besides
+  charts, bands and tables, `Cards` lists findings as openable cards
+  with their quotes behind filters, `Timeline` places them on the
+  turn axis, and `Matrix` shows a number per pair, such as who read
+  whose notes.
 
 > [!TIP]
 > The full authoring recipe is the shipped `add-a-layer` skill.

@@ -46,7 +46,7 @@ store -> frames -> report.
 | Skills | `src/transect/skills.py` + `.claude/skills/` | the shipped Claude Code skills; the wheel carries them as `transect/_skills` (pyproject force-include) and `python -m transect.skills install` copies them into a project's `.claude/skills/` |
 | Frames | `src/transect/frames/` | one module per frame; pandas projections of stored scan results. Each frame module's docstring is the column contract - one entry per column; adding a column means updating it |
 | Reliability | `src/transect/reliability.py` | the reliability statistics (agreement coefficients, intervals, verifier rates, per-label/per-member stats) - the public analysis surface, consumed by the report |
-| Report | `src/transect/report/` | charts (inspect-viz), text sections (Jinja), render orchestrator, reliability audit (report-only copy layer in `report/reliability.py`: flags, tiers, display formatting) |
+| Report | `src/transect/report/` | charts (inspect-viz), text sections (Jinja), the evidence cards, timelines and pair tables of custom layers (`report/cards.py`, plain HTML), render orchestrator, reliability audit (report-only copy layer in `report/reliability.py`: flags, tiers, display formatting) |
 
 `load()` + `render()` rebuild a report from a stored scan without
 re-scanning - keep everything the report needs inside the scan value.

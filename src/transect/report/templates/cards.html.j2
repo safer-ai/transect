@@ -1,0 +1,34 @@
+{#- A layer's evidence cards (`Cards`) and pair table (`Matrix`),
+    report/cards.py. Every cell is transcript or judge text, interpolated
+    raw into autoescape. The filter bar's handler (`_transectEvidence` in
+    report.html.j2) scopes to its own container, reads each card's
+    data-f<n> attributes, one per filter column in bar order, and searches
+    the card's text. -#}
+
+{% macro cards(id, items, filters, noun) -%}
+<div class="evidence" id="{{ id }}">
+{% if filters or items|length > 8 %}<div class="filter-bar">{% for f in filters %}<label>{{ f.name }}: <select data-filter="{{ loop.index0 }}" onchange="_transectEvidence('{{ id }}')"><option value="">(any)</option>{% for o in f.options %}<option value="{{ o.value }}"{% if o.value == f.start %} selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}</select></label>{% endfor %}<label>find: <input type="search" oninput="_transectEvidence('{{ id }}')"></label><span class="count" data-noun="{{ noun }}"></span></div>{% endif %}
+{% for c in items %}<details class="event evidence-card" id="{{ c.id }}"{% for v in c.filters %} data-f{{ loop.index0 }}="{{ v }}"{% endfor %}{% if c.color %} style="border-left:4px solid {{ c.color }}"{% endif %}><summary>{{ c.title }} {% for chip in c.chips %}<span class="chip"{% if chip.style %} style="{{ chip.style }}"{% endif %} title="{{ chip.name }}">{{ chip.value }}</span>{% endfor %}{% if c.turn is not none %} <span class="meta">turn {{ c.turn }}</span>{% endif %}</summary>
+{% if c.body %}<p>{{ c.body }}</p>{% endif %}
+{% if c.quote %}<blockquote class="evidence-quote">{{ c.quote }}</blockquote>{% endif %}
+{% for d in c.details %}<p class="meta"><b>{{ d.name }}:</b> {{ d.value }}</p>{% endfor %}
+{% if c.context %}<details class="spawn-item"><summary>the steps around it</summary><p class="prompt-verbatim">{{ c.context }}</p></details>{% endif %}
+{% if c.href %}<p class="meta"><a href="{{ c.href }}" target="_blank">Scout viewer ↗</a></p>{% endif %}
+</details>
+{% endfor %}</div>
+{%- endmacro %}
+
+{% macro matrix(m) -%}
+<div class="chart-scroll"><table class="pair-table"><caption class="meta">{{ m.row }} (rows) → {{ m.column }} (columns): {{ m.value }}</caption>
+<tr><th></th>{% for c in m.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr>
+{% for r in m.rows %}<tr><th scope="row">{{ r.name }}</th>{% for cell in r.cells %}<td{% if cell.style %} style="{{ cell.style }}"{% endif %}{% if cell.title %} title="{{ cell.title }}"{% endif %}>{{ cell.text }}</td>{% endfor %}</tr>
+{% endfor %}</table></div>
+{%- endmacro %}
+
+{% macro timeline(t) -%}
+<div class="evidence-timeline"><svg viewBox="0 0 {{ t.width }} {{ t.height }}" role="group" aria-label="Moments by turn"><text class="petri-axis" x="4" y="12">turn</text>
+{% for k in t.ticks %}<text class="petri-axis" x="{{ k.x }}" y="12" text-anchor="middle">{{ k.text }}</text><line class="evidence-tick" x1="{{ k.x }}" x2="{{ k.x }}" y1="18" y2="{{ t.height }}"/>{% endfor %}
+{% for lane in t.lanes %}<text class="petri-row-label" x="4" y="{{ lane.y + 4 }}">{{ lane.name }}</text><line class="petri-track" x1="{{ t.left }}" x2="{{ t.width - 10 }}" y1="{{ lane.y }}" y2="{{ lane.y }}"/>{% endfor %}
+{% for m in t.marks %}{% if m.href %}<a href="{{ m.href }}">{% endif %}<circle cx="{{ m.x }}" cy="{{ m.y }}" r="5" fill="{{ m.color or '#104D6A' }}" stroke="#fff"><title>{{ m.label }}</title></circle>{% if m.href %}</a>{% endif %}{% endfor %}
+</svg><p class="chips">{% for c in t.legend %}<span class="chip"><span class="swatch" style="background:{{ c.color }};"></span>{{ c.name }}</span>{% endfor %}</p>{% if t.left_out %}<p class="meta">{{ t.left_out }} not placed on the turn axis.</p>{% endif %}</div>
+{%- endmacro %}

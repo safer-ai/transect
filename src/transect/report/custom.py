@@ -4,6 +4,7 @@ Charts reuse the built-in turn-axis conventions (`charts.chart_width`
 / `turn_xlim`), so a custom per-turn chart lines up.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -19,7 +20,7 @@ from markupsafe import Markup, escape
 
 import transect.report.blocks as b
 from transect.reliability import review_units
-from transect.report import sections
+from transect.report import cards, sections
 from transect.report.charts import (
     _BAND_BODY,
     _BAND_MARGIN_BOTTOM,
@@ -46,12 +47,23 @@ class SectionContext:
     ``frame`` is the layer's own frame, cut to this transcript;
     ``n_turns`` the transcript's orchestrator turn count, the x-domain
     bound every turn block draws against (a row whose ``turn`` is NA is
-    off the axis and skipped).
+    off the axis and skipped). ``link`` maps an event uuid to its place
+    in the Scout viewer, or is None when no viewer is running.
     """
 
     transcript_id: str
     frame: pd.DataFrame | None
     n_turns: int
+    link: Callable[[Any], str] | None = None
+
+
+def card_href(layer: Any, transcript_id: str, key: Any) -> str:
+    """The in-page link that opens the card of ``key`` in ``layer``'s first
+    keyed `Cards` block, for prose in another section that cites it."""
+    for i, block in enumerate(layer.section or []):
+        if isinstance(block, b.Cards) and block.key:
+            return cards.card_href(f"{layer.name}-{transcript_id}-{i}", key)
+    raise ValueError(f"layer {layer.name!r} has no Cards block with a key")
 
 
 _CHART_HEIGHT = 150
@@ -97,13 +109,30 @@ def layer_section(
         nonlocal pending, pending_after
         if pending:
             fragments.append(Markup(embed_section(page, pending)))
-            fragments.extend(pending_after)
-            pending, pending_after = [], []
+        fragments.extend(pending_after)
+        pending, pending_after = [], []
 
-    for block in layer.section or []:
+    for i, block in enumerate(layer.section or []):
         if isinstance(block, b.Markdown):
             flush_pending()
             fragments.append(_markdown(block, ctx))
+            continue
+        if isinstance(block, (b.Cards, b.Matrix, b.Timeline)):
+            flush_pending()
+            rows = _block_frame(block, frame, ctx)
+            if isinstance(block, b.Matrix):
+                fragments.append(cards.matrix(block, rows))
+            elif isinstance(block, b.Timeline):
+                target = _cards_after(layer, i, block.key)
+                block_id = f"{layer.name}-{ctx.transcript_id}-{target}"
+                fragments.append(
+                    cards.timeline(
+                        block, rows, ctx, None if target is None else block_id
+                    )
+                )
+            else:
+                block_id = f"{layer.name}-{ctx.transcript_id}-{i}"
+                fragments.append(cards.cards(block, rows, ctx, block_id))
             continue
         components, after = _viz_block(block, frame, ctx)
         pending.extend(components)
@@ -120,24 +149,13 @@ def layer_section(
 
 
 def _viz_block(block, own: pd.DataFrame | None, ctx: SectionContext):
-    """One viz block -> (components, after-the-chart HTML).
-
-    A block-level ``frame`` override is cut to this transcript when it
-    carries ``transcript_id`` (``own`` arrives pre-cut from render);
-    without the column it broadcasts as-is."""
+    """One viz block -> (components, after-the-chart HTML)."""
     if isinstance(block, b.Component):
         return [block.fn(ctx)], None
-    frame = own
-    if isinstance(block.frame, pd.DataFrame):
-        frame = block.frame
-        if "transcript_id" in frame.columns:
-            frame = frame[frame.transcript_id == ctx.transcript_id]
-    if frame is None:
-        raise RuntimeError(
-            f"{type(block).__name__} block reached render with no frame - "
-            "load-time validation should have refused this layer"
-        )
+    frame = _block_frame(block, own, ctx)
     if isinstance(block, b.Table):
+        if not len(frame):
+            return [], cards.NO_ROWS
         columns = block.columns or [c for c in frame.columns]
         return [table(Data.from_dataframe(frame[columns]), height=_TABLE_HEIGHT)], None
     if isinstance(block, b.TurnChart):
@@ -149,6 +167,33 @@ def _viz_block(block, own: pd.DataFrame | None, ctx: SectionContext):
     if isinstance(block, b.EventMarks):
         return [_event_marks(block, frame, ctx)], None
     raise ValueError(f"unrenderable block {type(block).__name__}")
+
+
+def _cards_after(layer, i: int, key: str | None) -> int | None:
+    """The section index of the `Cards` block a timeline's marks open."""
+    for j, block in enumerate(layer.section[i + 1 :], start=i + 1):
+        if key and isinstance(block, b.Cards) and block.key == key:
+            return j
+    return None
+
+
+def _block_frame(block, own: pd.DataFrame | None, ctx: SectionContext) -> pd.DataFrame:
+    """The frame a block reads.
+
+    A block-level ``frame`` override is cut to this transcript when it
+    carries ``transcript_id`` (``own`` arrives pre-cut from render);
+    without the column it broadcasts as-is."""
+    frame = own
+    if isinstance(block.frame, pd.DataFrame):
+        frame = block.frame
+        if "transcript_id" in frame.columns:
+            frame = frame[frame.transcript_id == ctx.transcript_id]
+    if frame is None:
+        raise RuntimeError(
+            f"{type(block).__name__} block reached render with no frame - "
+            "load-time validation should have refused this layer"
+        )
+    return frame
 
 
 def _tip_name(column: str) -> str:

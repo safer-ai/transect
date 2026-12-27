@@ -47,6 +47,9 @@ class Layer:
             hardcode layer-local judge choices in the factory body.
             ``load()`` never calls a factory: it only needs the
             scanner's registry name.
+        source: The name of another layer whose scanner's raw results
+            this layer's ``frame`` fn reads, so one scan can fill several
+            sections. Needs a frame fn, and no scanner of its own.
         scanner_args: Extra keyword arguments for a factory-form
             scanner (a rubric, settings) - anything the factory needs
             that is neither a judge argument nor in the spec. Refused
@@ -69,6 +72,7 @@ class Layer:
     tags: bool | list[str] | dict[str, str] = field(default=False)
     audit: tuple[str, str] | None = None
     scanner_args: dict[str, Any] = field(default_factory=dict)
+    source: str | None = None
 
 
 def validate_layers(layers: list[Layer], builtin_frames: tuple[str, ...] = ()) -> None:
@@ -86,6 +90,8 @@ def validate_layers(layers: list[Layer], builtin_frames: tuple[str, ...] = ()) -
     - tags is a bool, list, or dict
     - section blocks are typed blocks with well-formed fields
     - audit is two column names, on a layer that has a frame to audit
+    - source names a listed layer with a scanner, from a layer with a
+      frame fn and no scanner
     """
     # imported at call time: a top-level import would run the report
     # package init, and the report imports Layer from this module
@@ -94,6 +100,7 @@ def validate_layers(layers: list[Layer], builtin_frames: tuple[str, ...] = ()) -
 
     seen: set[str] = set()
     seen_scanners: set[str] = set()
+    scanned = {layer.name for layer in layers if layer.scanner is not None}
     for layer in layers:
         where = f"layer {layer.name!r}"
         if not layer.name or not isinstance(layer.name, str):
@@ -167,6 +174,17 @@ def validate_layers(layers: list[Layer], builtin_frames: tuple[str, ...] = ()) -
                 raise ValueError(
                     f"{where}: audit needs a frame to audit - give the "
                     "layer a scanner or a frame"
+                )
+        if layer.source is not None:
+            if layer.scanner is not None or not callable(layer.frame):
+                raise ValueError(
+                    f"{where}: source needs a frame fn to read the other "
+                    "layer's results with, and no scanner of its own"
+                )
+            if layer.source not in scanned:
+                raise ValueError(
+                    f"{where}: source {layer.source!r} is not a listed layer "
+                    "with a scanner"
                 )
 
 

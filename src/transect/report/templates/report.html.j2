@@ -201,6 +201,45 @@ function _transectClearCardFilters(containerId) {
   _transectCardFilter(containerId);
 }
 
+// Evidence cards (report/cards.py): show the cards that match every
+// select and hold the searched text.
+function _transectEvidence(id) {
+  var box = document.getElementById(id);
+  if (!box) return;
+  var bar = box.querySelector(":scope > .filter-bar");
+  if (!bar) return;
+  var selects = Array.prototype.slice.call(bar.querySelectorAll("select"));
+  var find = bar.querySelector("input[type=search]").value.trim().toLowerCase();
+  var cards = box.querySelectorAll(":scope > .evidence-card");
+  var shown = 0;
+  cards.forEach(function(card) {
+    var ok = selects.every(function(sel) {
+      return !sel.value
+        || card.getAttribute("data-f" + sel.getAttribute("data-filter")) === sel.value;
+    }) && (!find || card.textContent.toLowerCase().indexOf(find) >= 0);
+    card.style.display = ok ? "" : "none";
+    if (ok) shown++;
+  });
+  var count = bar.querySelector(".count");
+  count.textContent = "showing " + shown + " of " + cards.length + " "
+    + count.getAttribute("data-noun");
+}
+// A link to one card opens it, whatever the filters hide.
+function _transectOpenEvidenceFromHash() {
+  var card = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (!card || !card.classList.contains("evidence-card")) return;
+  card.style.display = "";
+  card.open = true;
+  card.scrollIntoView();
+}
+document.addEventListener("DOMContentLoaded", function() {
+  document.querySelectorAll(".evidence").forEach(function(box) {
+    _transectEvidence(box.id);
+  });
+  _transectOpenEvidenceFromHash();
+});
+window.addEventListener("hashchange", _transectOpenEvidenceFromHash);
+
 // Token spend: the custom-grouping selector shows one tag family's
 // chart at a time (each family's chart is its own hidden-able div).
 function _transectSpendFamily(scope, family) {

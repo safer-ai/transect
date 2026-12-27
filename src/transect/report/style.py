@@ -283,6 +283,22 @@ body.classified {{ padding-top: 30px; padding-bottom: 30px; }}
                    padding-left: 8px; margin: 5px 0; font-size: 0.9rem; }}
 .excerpt-list li > .meta:first-child {{ display: block; }}
 .excerpt-list .excerpt-thinking {{ font-style: italic; }}
+/* evidence cards, timelines and pair tables of custom layers (report/cards.py) */
+.evidence-card summary .chip {{ margin: 0 0 0 4px; padding: 1px 6px;
+  font-weight: 400; }}
+.evidence-card p {{ margin: 6px 0; font-size: 0.9rem; }}
+.evidence-quote {{ margin: 8px 0; padding: 0.3rem 0.8rem; font-size: 0.85rem;
+  border-left: 3px solid var(--transect-color-border);
+  color: var(--transect-color-text-soft); overflow-wrap: anywhere; }}
+.evidence-timeline svg {{ width: 100%; height: auto; font-size: 0.75rem; }}
+.evidence-tick {{ stroke: var(--transect-color-border-subtle); }}
+.evidence-timeline a:hover circle, .evidence-timeline a:focus circle {{
+  stroke: var(--transect-color-text); }}
+.pair-table {{ border-collapse: collapse; font-size: 0.8rem; margin: 8px 0; }}
+.pair-table caption {{ text-align: left; padding-bottom: 4px; }}
+.pair-table th {{ font-weight: 500; padding: 3px 6px; text-align: right; }}
+.pair-table td {{ min-width: 2.4rem; padding: 3px 6px; text-align: center;
+  border: 1px solid #fff; background: var(--transect-color-hover); }}
 /* one block per message kind, coloured as the Scout viewer colours them */
 .msg {{ display: block; border-left: 3px solid; border-radius: 2px;
        padding: 0.3rem 0.6rem; margin: 0.3rem 0; font-size: 0.85rem;

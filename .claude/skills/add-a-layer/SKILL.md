@@ -38,6 +38,7 @@ For evaluation-specific choices, first read the using-transect skill's
 | `scanner` | any `@scanner`-decorated Scout scanner - a mechanical extractor (a grep over turns, a per-turn metric) needs no judge and costs nothing; a judged classification builds on `cohort_llm_scanner` (the path in section 1). An instance, or the un-invoked factory |
 | `scanner_args` | extra keyword arguments `transect()` passes to a factory-form scanner (settings the factory needs that are neither judge arguments nor in the spec); refused with an instance or no scanner |
 | `frame` | fn over the scanner's raw results (use `transect.turns_frame` on the supported path), or a ready DataFrame (data-only layer); omitted with a scanner = `transect.frames.user.generic_flatten` (identity columns + the value's top-level keys, one row per result) |
+| `source` | the name of another listed layer whose scanner's raw results this layer's `frame` fn reads, so one scan fills several sections; needs a frame fn and no scanner |
 | `section` | typed report blocks, rendered as a badge-marked section |
 | `tags` | phase-card tag families from the layer's per-turn frame, e.g. `{"skill": "label"}` (family name -> frame column); also feeds the Token spend grouping selector |
 | `audit` | `(unit_col, label_col)` - opt in to an entity block in the reliability audit |
@@ -244,7 +245,14 @@ the shared turn axis where applicable:
 | `SpanLanes(start, end, label)` | one lane per row spanning start..end | the three columns |
 | `EventMarks(label)` | dashed rules at the frame's turns | `turn` |
 | `Table(columns=...)` | sortable table of the frame (scrolls internally) | - |
-| `Component(fn)` | escape hatch: your fn gets a `SectionContext` (transcript_id, the layer's frame slice, n_turns) and returns an inspect_viz component | - |
+| `Cards(title=col, ...)` | one openable card per row: chips, prose, a verbatim quote, the steps around it, a Scout viewer link (`event=` an event uuid column), under a filter bar with counts and a text search | the named columns |
+| `Timeline(lane, at, label)` | one lane per value and one mark per row at a turn position (fractional allowed); with `key`, a mark opens the card of that key in the section's next `Cards` | the three columns |
+| `Matrix(row, column, value)` | a shaded pair table, such as who read whose notes; a pair with no row stays blank | one row per pair |
+| `Component(fn)` | escape hatch: your fn gets a `SectionContext` (transcript_id, the layer's frame slice, n_turns, link) and returns an inspect_viz component | - |
+
+`Cards`, `Timeline` and `Matrix` are plain HTML with no chart runtime.
+To cite a card from prose in another section, link to
+`transect.report.card_href(layer, ctx.transcript_id, key)`.
 
 Every chart on a report is a fragment of one page, and inspect_viz shares
 a `Param` or `Selection` by id across the page: create them inside your

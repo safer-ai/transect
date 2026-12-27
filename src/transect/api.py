@@ -860,9 +860,11 @@ def _layer_frames(results, layers: list[Layer]) -> dict[str, pd.DataFrame]:
     """Mount each layer's frame from the scan's results tables."""
     validate_layers(layers, builtin_frame_names())
     mounted: dict[str, pd.DataFrame] = {}
+    scanner_of = {layer.name: layer.scanner for layer in layers}
     for layer in layers:
-        if layer.scanner is not None:
-            key = scanner_key(layer.scanner)
+        scanner = scanner_of[layer.source] if layer.source else layer.scanner
+        if scanner is not None:
+            key = scanner_key(scanner)
             if key not in results.scanners:
                 raise KeyError(
                     f"scan store carries no results for layer scanner "

@@ -375,3 +375,37 @@ def test_tags_layer_whose_judge_failed_everywhere_names_the_cause(demo_log, tmp_
     assert "synthetic judge failure" in str(caught.value)
     location = next((tmp_path / "scans").glob("scan_id=*"))
     assert load(str(location)).scan_status.has_failures
+
+
+def test_a_layer_reads_another_layers_scan_through_its_own_frame(tmp_path, layered_run):
+    """One scan fills several sections: a source layer runs its own frame
+    fn over the named layer's stored results."""
+    _, scans = layered_run
+
+    def totals(results: pd.DataFrame) -> pd.DataFrame:
+        turns = turns_frame(results)
+        return turns.groupby("transcript_id", as_index=False).chars.sum()
+
+    results = load(
+        str(scans),
+        extra_layers=[
+            Layer(name="turn_chars", scanner=turn_counter(), frame=turns_frame),
+            Layer(name="total_chars", source="turn_chars", frame=totals),
+        ],
+    )
+    chars = results.layer_frames["turn_chars"].chars.sum()
+    assert results.layer_frames["total_chars"].chars.tolist() == [chars]
+
+
+@pytest.mark.parametrize(
+    ("source", "frame", "match"),
+    [("gone", turns_frame, "gone"), ("a", None, "frame fn")],
+    ids=["unknown-source", "no-frame-fn"],
+)
+def test_a_source_layer_without_a_readable_source_is_refused(source, frame, match):
+    layers = [
+        Layer(name="a", scanner=turn_counter()),
+        Layer(name="b", source=source, frame=frame, tags=True),
+    ]
+    with pytest.raises(ValueError, match=match):
+        validate_layers(layers)

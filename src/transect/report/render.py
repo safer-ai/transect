@@ -411,6 +411,7 @@ def render_report(
                 transcript_id=transcript_id,
                 frame=layer_frame,
                 n_turns=n_turns,
+                link=link,
             )
             add(
                 (
